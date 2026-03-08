@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>8 Martınız Mübarək</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap');
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body {
+  width:100%; height:100%;
+  overflow:hidden;
+  background:#020d1a;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  touch-action:none;
+}
+canvas { position:fixed; top:0; left:0; width:100%; height:100%; display:block; }
+.title {
+  position:relative; z-index:10;
+  font-family:'Great Vibes', cursive;
+  font-size: clamp(2.2rem, 9vw, 5.5rem);
+  background: linear-gradient(135deg, #cff4ff 0%, #fff 35%, #f9c0e8 65%, #cff4ff 100%);
+  background-size:200% auto;
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  filter: drop-shadow(0 0 16px rgba(150,230,255,1)) drop-shadow(0 0 36px rgba(180,120,255,.6));
+  animation: shimmer 5s linear infinite, fadeDown 1.4s ease both;
+  margin-top: clamp(16px, 5vh, 48px);
+  text-align:center;
+  line-height:1.15;
+  padding: 0 20px;
+  pointer-events:none;
+}
+@keyframes shimmer { 0%{background-position:0% center} 100%{background-position:200% center} }
+@keyframes fadeDown { from{opacity:0;transform:translateY(-22px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="title">8 Martınız Mübarək!</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+let W, H, startTime = null;
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', () => { resize(); initStars(); });
+
+/* ── Stars ── */
+const stars = [];
+function initStars() {
+  stars.length = 0;
+  for (let i = 0; i < 180; i++) {
+    stars.push({
+      x: Math.random(), y: Math.random() * 0.72,
+      r: Math.random() * 1.4 + 0.25,
+      phase: Math.random() * Math.PI * 2,
+      spd:   0.3 + Math.random() * 0.9
+    });
+  }
+}
+initStars();
+
+function drawStars(t) {
+  for (const s of stars) {
+    const a = 0.15 + 0.8*(0.5 + 0.5*Math.sin(t*s.spd + s.phase));
+    ctx.beginPath();
+    ctx.arc(s.x*W, s.y*H, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(190,235,255,${a.toFixed(2)})`;
+    ctx.fill();
+  }
+}
+
+/* ── Helpers ── */
+function glow(c,b){ ctx.shadowColor=c; ctx.shadowBlur=b; }
+function noGlow(){ ctx.shadowBlur=0; ctx.shadowColor='transparent'; }
+
+function bezierPt(t, x0,y0, cx,cy, x1,y1){
+  const m=1-t;
+  return { x:m*m*x0+2*m*t*cx+t*t*x1, y:m*m*y0+2*m*t*cy+t*t*y1 };
+}
+
+function easeOut3(x){ return 1-Math.pow(1-Math.min(1,Math.max(0,x)),3); }
+function growP(t,delay,dur=1.3){ return easeOut3((t-delay)/dur); }
+
+/* ── Flower ── */
+function drawFlower(cx,cy,pLen,color,alpha){
+  if(alpha<=0||pLen<=1) return;
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,alpha);
+  ctx.translate(cx,cy);
+  const N=8, pw=pLen*0.38;
+  for(let i=0;i<N;i++){
+    ctx.save(); ctx.rotate(Math.PI*2/N*i);
+    ctx.beginPath();
+    ctx.ellipse(0,-pLen*0.52,pw,pLen,0,0,Math.PI*2);
+    glow(color,22); ctx.fillStyle=color; ctx.fill();
+    ctx.restore();
+  }
+  const cr=pLen*0.34;
+  const g=ctx.createRadialGradient(0,0,0,0,0,cr);
+  g.addColorStop(0,'#fffde7'); g.addColorStop(.55,'#ffe082'); g.addColorStop(1,'rgba(255,152,0,0)');
+  glow('#ffe082',18); ctx.beginPath(); ctx.arc(0,0,cr,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
+  glow('#fff',9); ctx.beginPath(); ctx.arc(-cr*.28,-cr*.28,cr*.32,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,255,255,.72)'; ctx.fill();
+  noGlow(); ctx.restore();
+}
+
+/* ── Leaf ── */
+function drawLeaf(x,y,left,wAngle,sz,alpha){
+  if(alpha<=0||sz<=1) return;
+  ctx.save(); ctx.globalAlpha=Math.min(1,alpha);
+  ctx.translate(x,y);
+  const d=left?-1:1;
+  ctx.rotate(d*(0.52+wAngle));
+  ctx.beginPath();
+  ctx.moveTo(0,0);
+  ctx.bezierCurveTo(d*sz*.5,-sz*.45, d*sz,-sz*.14, d*sz*.85,sz*.12);
+  ctx.bezierCurveTo(d*sz*.45,sz*.28, 0,sz*.15, 0,0);
+  const g=ctx.createLinearGradient(0,0,d*sz,0);
+  g.addColorStop(0,'rgba(0,220,255,.94)'); g.addColorStop(1,'rgba(0,100,150,.42)');
+  glow('#00e5ff',14); ctx.fillStyle=g; ctx.fill();
+  noGlow(); ctx.restore();
+}
+
+/* ── Grass blade — S-curve with natural bend ── */
+function drawGrassBlade(x, by, h, lean, curvature, windX, alpha, color, thick){
+  if(alpha<=0||h<=1) return;
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,alpha);
+
+  // Use cubic bezier for natural S-shape
+  // cp1: lower section curves one way, cp2: tip leans with wind
+  const tipX = x + lean + windX;
+  const tipY = by - h;
+  const cp1x = x + curvature * 0.3 + windX*0.15;
+  const cp1y = by - h*0.38;
+  const cp2x = x + lean*0.7 + curvature*0.15 + windX*0.6;
+  const cp2y = by - h*0.72;
+
+  ctx.beginPath();
+  ctx.moveTo(x, by);
+  ctx.bezierCurveTo(cp1x,cp1y, cp2x,cp2y, tipX,tipY);
+  glow(color, 10);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = thick || 2;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  noGlow();
+  ctx.restore();
+}
+
+/* ── Scale factor for mobile ── */
+function scale() {
+  // base designed at 480px wide; scale everything proportionally
+  return Math.min(W, H*0.75) / 480;
+}
+
+/* ── Plant definitions (in base coords, scaled at draw time) ── */
+// dx=horizontal offset from root, cdx=control lean, h=height, delay=grow delay
+const PLANTS = [
+  { dx:-125, cdx:-35, h:160, ftype:'blue',  fsize:20, delay:0.5 },
+  { dx: -62, cdx:-18, h:180, ftype:'white', fsize:18, delay:0.7 },
+  { dx:   0, cdx:  0, h:210, ftype:'blue',  fsize:26, delay:0.2 },
+  { dx:  62, cdx: 18, h:177, ftype:'pink',  fsize:18, delay:0.8 },
+  { dx: 125, cdx: 35, h:158, ftype:'blue',  fsize:19, delay:0.6 },
+];
+const FCOLORS = {
+  blue: 'rgba(100,220,255,.92)',
+  white:'rgba(215,250,255,.96)',
+  pink: 'rgba(255,100,200,.92)',
+};
+
+/* Grass clusters: left and right groups, each blade has unique shape */
+// { dx, h, lean, curve, color, thick, delay }
+const GRASS = [
+  // LEFT cluster
+  {dx:-200,h:120,lean:-18,curve:-12,color:'#00e676',thick:2.2,delay:0.05},
+  {dx:-188,h:105,lean: 8, curve: 14,color:'#69f0ae',thick:1.8,delay:0.10},
+  {dx:-176,h:132,lean:-6, curve:-18,color:'#00e676',thick:2.0,delay:0.00},
+  {dx:-165,h: 95,lean: 16,curve: 8, color:'#00c853',thick:1.6,delay:0.12},
+  {dx:-155,h:118,lean:-22,curve:-6, color:'#69f0ae',thick:1.9,delay:0.07},
+  {dx:-210,h: 88,lean: 10,curve: 20,color:'#00e676',thick:1.5,delay:0.15},
+  // RIGHT cluster
+  {dx: 155,h:118,lean: 22,curve: 6, color:'#69f0ae',thick:1.9,delay:0.07},
+  {dx: 165,h: 95,lean:-16,curve:-8, color:'#00c853',thick:1.6,delay:0.12},
+  {dx: 176,h:132,lean: 6, curve: 18,color:'#00e676',thick:2.0,delay:0.00},
+  {dx: 188,h:105,lean:-8, curve:-14,color:'#69f0ae',thick:1.8,delay:0.10},
+  {dx: 200,h:120,lean: 18,curve: 12,color:'#00e676',thick:2.2,delay:0.05},
+  {dx: 210,h: 88,lean:-10,curve:-20,color:'#00e676',thick:1.5,delay:0.15},
+];
+
+function draw(ts){
+  if(!startTime) startTime=ts;
+  const t=(ts-startTime)/1000;
+
+  ctx.clearRect(0,0,W,H);
+
+  // Background
+  const bg=ctx.createRadialGradient(W/2,H*.2,0,W/2,H*.2,Math.max(W,H));
+  bg.addColorStop(0,'#0b1828'); bg.addColorStop(.5,'#040e1c'); bg.addColorStop(1,'#010810');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+
+  drawStars(t);
+
+  const sc = scale();
+  const bx = W/2;
+  const by = H*0.90;
+
+  // Wind
+  const wind = Math.sin(t*0.62)*13 + Math.sin(t*1.08)*4;
+
+  // Subtle ground glow only
+  ctx.save();
+  const gg=ctx.createRadialGradient(bx,by,0,bx,by,60*sc);
+  gg.addColorStop(0,'rgba(0,180,255,.09)'); gg.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=gg;
+  ctx.beginPath(); ctx.ellipse(bx,by+4*sc,60*sc,10*sc,0,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  // Grass blades
+  for(const g of GRASS){
+    const p=growP(t,g.delay,1.1);
+    if(p<=0) continue;
+    const wf=1+Math.abs(g.dx)/200;
+    drawGrassBlade(
+      bx + g.dx*sc,
+      by,
+      g.h*sc*p,
+      g.lean*sc,
+      g.curve*sc,
+      wind*wf*sc*0.65,
+      p*0.88,
+      g.color,
+      g.thick*sc
+    );
+  }
+
+  // Plants (all from same root bx,by)
+  for(const pl of PLANTS){
+    const p=growP(t,pl.delay);
+    if(p<=0) continue;
+
+    const sx=bx, sy=by;
+    const wf=1+Math.abs(pl.dx)/160;
+    const tipX=bx+pl.dx*sc + wind*wf*sc*0.7;
+    const tipY=by - pl.h*sc;
+    const cpx=bx+pl.cdx*sc*0.55 + wind*sc*0.3;
+    const cpy=by - pl.h*sc*0.55;
+
+    // Draw stem (partial bezier)
+    ctx.save();
+    ctx.globalAlpha=p;
+    ctx.beginPath();
+    const steps=32;
+    for(let i=0;i<=steps;i++){
+      const u=(i/steps)*p;
+      const pt=bezierPt(u,sx,sy,cpx,cpy,tipX,tipY);
+      i===0?ctx.moveTo(pt.x,pt.y):ctx.lineTo(pt.x,pt.y);
+    }
+    glow('#00e5ff',14);
+    ctx.strokeStyle='#00bcd4';
+    ctx.lineWidth=(pl.dx===0?5:3.5)*sc;
+    ctx.lineCap='round'; ctx.stroke();
+    noGlow(); ctx.restore();
+
+    // Leaves
+    if(p>0.42){
+      const la=Math.min(1,(p-0.42)/0.45);
+      const pt40=bezierPt(0.40*p,sx,sy,cpx,cpy,tipX,tipY);
+      const wAngle=wind*0.018;
+      const lsz=(pl.dx===0?38:28)*sc;
+      drawLeaf(pt40.x,pt40.y, pl.dx<=0, wAngle, lsz*la, la*.85);
+    }
+    if(p>0.62){
+      const la2=Math.min(1,(p-0.62)/0.32);
+      const pt65=bezierPt(0.62*p,sx,sy,cpx,cpy,tipX,tipY);
+      const wAngle=wind*0.018;
+      const lsz2=(pl.dx===0?32:24)*sc;
+      drawLeaf(pt65.x,pt65.y, pl.dx>=0, -wAngle, lsz2*la2, la2*.82);
+    }
+
+    // Flower at tip
+    const tip=bezierPt(p,sx,sy,cpx,cpy,tipX,tipY);
+    if(p>0.80){
+      const ba=Math.min(1,(p-0.80)/0.20);
+      drawFlower(tip.x,tip.y, pl.fsize*sc*ba, FCOLORS[pl.ftype], ba);
+    }
+  }
+
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
